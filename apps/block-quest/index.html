@@ -88,6 +88,18 @@ button{font:inherit;cursor:pointer}
 .preset-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
 .preset-actions button{padding:9px 12px;background:#5dba2f;color:#fff;border:3px solid #000}
 .preset-actions #cancelPresets{background:#555}
+.km-tabs{display:flex;gap:6px;margin:8px 0}
+.km-tabs button{flex:1;padding:10px;font-size:16px;background:#555;color:#fff;border:3px solid #000}
+.km-tabs button.on{background:#5dba2f;box-shadow:inset 2px 2px #8df05a,inset -2px -2px #2f7a10}
+.km-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.km-cell{position:relative;padding:12px 2px 8px;background:#8b8b8b;border:3px solid #000;color:#fff;font-size:15px;text-align:center;cursor:pointer;box-shadow:inset 2px 2px #c6c6c6,inset -2px -2px #555;text-shadow:1px 1px #000}
+.km-cell small{display:block;font-size:10px;color:#e8e8e8;margin-top:2px}
+.km-cell.done{background:#5dba2f;box-shadow:inset 2px 2px #8df05a,inset -2px -2px #2f7a10}
+.km-cell.done::after{content:"✔";position:absolute;right:2px;top:0;font-size:14px;color:#fff}
+.km-cell.next{outline:3px solid #ffd93a;animation:kpulse 1s infinite alternate}
+@keyframes kpulse{to{transform:scale(1.05)}}
+.km-info{font-size:14px;color:#cfe;margin:6px 0;line-height:1.6}
+.km-info b{color:#ffd93a}
 </style></head><body>
 <div class="wrap">
 <h1>⛏️ タスククラフト</h1>
@@ -99,6 +111,14 @@ button{font:inherit;cursor:pointer}
  <div class="lv"><span id="rank"></span><span id="lv"></span></div>
  <div class="bar"><i id="xp"></i></div>
  <div class="inv" id="inv"></div>
+</div>
+<div class="card" id="kumonCard">
+ <div class="lv"><span>📚 公文の宿題</span><span id="kmCount"></span></div>
+ <div class="bar"><i id="kmBar"></i></div>
+ <div class="km-info" id="kmInfo"></div>
+ <div class="km-tabs"><button id="kmTabK" type="button">こくご</button><button id="kmTabS" type="button">さんすう</button></div>
+ <div class="km-grid" id="kmGrid"></div>
+ <button class="settings-btn" id="kmSettingsBtn" type="button">⚙️ おうちの人用（期限・リセット）</button>
 </div>
 <div class="card">
  <div class="add"><input id="in" placeholder="あたらしいクエスト" maxlength="20"><button id="ad">＋</button></div>
@@ -115,6 +135,15 @@ button{font:inherit;cursor:pointer}
   <p>このブラウザーだけに保存されます。クエスト名や、準備チェックの名前を編集できます。</p>
   <div id="presetFields"></div>
   <div class="preset-actions"><button id="cancelPresets" type="button">もどる</button><button id="savePresets" type="button">この端末に保存</button></div>
+ </section>
+</div>
+
+<div id="kmDialog" class="preset-overlay" hidden>
+ <section class="preset-panel" role="dialog" aria-modal="true" aria-labelledby="kmHeading">
+  <h2 id="kmHeading">⚙️ 公文の設定（おうちの人用）</h2>
+  <p>このブラウザーだけに保存されます。</p>
+  <div class="preset-edit"><label>次の公文の日（期限）<input type="date" id="kmDeadline"></label></div>
+  <div class="preset-actions"><button id="kmReset" type="button" style="background:#b3261e">チェックを全部リセット</button><button id="kmCancel" type="button">もどる</button><button id="kmSave" type="button">この端末に保存</button></div>
  </section>
 </div>
 <div id="toast"></div><div id="bt"></div>
@@ -283,4 +312,65 @@ function win(){const ds=[drop(),drop(),drop()];ds.forEach(d=>gain(d));const old=
 function lose(){$('batk').style.display='none';beep(100,.4,'sawtooth');
  $('bmsg').innerHTML='やられた…<br>ぶきや ぼうぐを つよくして また ちょうせんしよう！<br><button class="b2" onclick="startBattle()">もういちど</button>';$('bx').textContent='もどる'}
 render();
-</script></body></html>
+</script>
+<script>
+const KM_SETS={kokugo:[],sansu:[]};
+for(let i=1;i<=10;i++)KM_SETS.kokugo.push('BI '+i);
+for(let i=81;i<=110;i++)KM_SETS.kokugo.push('BI '+i);
+for(let i=59;i<=65;i++)KM_SETS.sansu.push('A '+i);
+for(let i=91;i<=120;i++)KM_SETS.sansu.push('A '+i);
+let KM={done:{},xp:{},deadline:'2026-11-26',tab:'kokugo'};
+try{const d=JSON.parse(localStorage.getItem('bq_kumon'));if(d&&typeof d==='object')KM={done:d.done||{},xp:d.xp||{},deadline:d.deadline||'2026-11-26',tab:d.tab==='sansu'?'sansu':'kokugo'}}catch(e){}
+const kmSave=()=>{try{localStorage.setItem('bq_kumon',JSON.stringify(KM))}catch(e){}};
+function kmAll(){return [...KM_SETS.kokugo.map(x=>['kokugo',x]),...KM_SETS.sansu.map(x=>['sansu',x])]}
+function kmRender(){
+ const all=kmAll(),doneN=all.filter(([s,x])=>KM.done[s+':'+x]).length,total=all.length;
+ $('kmCount').textContent=doneN+' / '+total+' まい';
+ $('kmBar').style.width=(doneN/total*100)+'%';
+ const today=new Date();today.setHours(0,0,0,0);
+ const dl=new Date(KM.deadline+'T00:00:00');
+ const days=Math.round((dl-today)/86400000)+1;
+ const remain=total-doneN;
+ const fmt=new Intl.DateTimeFormat('ja-JP',{month:'numeric',day:'numeric',weekday:'short'}).format(dl);
+ let info='';
+ if(remain===0)info='🎉 ぜんぶ おわったよ！すごい！';
+ else if(days>0)info='📅 <b>'+fmt+'</b> の公文まで あと <b>'+days+'にち</b><br>のこり <b>'+remain+'まい</b> ・ きょうは <b>'+Math.ceil(remain/days)+'まい</b> やれば OK！';
+ else info='📅 期限は '+fmt+' だったよ。おうちの人と 次の期限を きめよう。';
+ $('kmInfo').innerHTML=info;
+ $('kmTabK').textContent='こくご（'+KM_SETS.kokugo.filter(x=>KM.done['kokugo:'+x]).length+'/'+KM_SETS.kokugo.length+'）';
+ $('kmTabS').textContent='さんすう（'+KM_SETS.sansu.filter(x=>KM.done['sansu:'+x]).length+'/'+KM_SETS.sansu.length+'）';
+ $('kmTabK').classList.toggle('on',KM.tab==='kokugo');
+ $('kmTabS').classList.toggle('on',KM.tab==='sansu');
+ const g=$('kmGrid');g.innerHTML='';
+ const items=KM_SETS[KM.tab];
+ const nextItem=items.find(x=>!KM.done[KM.tab+':'+x]);
+ items.forEach(x=>{
+  const id=KM.tab+':'+x,cell=document.createElement('div');
+  cell.className='km-cell'+(KM.done[id]?' done':'')+(x===nextItem?' next':'');
+  cell.textContent=x;
+  if(KM.done[id]){const sm=document.createElement('small');sm.textContent=KM.done[id].slice(5).replace('-','/');cell.appendChild(sm)}
+  cell.onclick=e=>kmTap(e,id);
+  g.appendChild(cell);
+ });
+}
+function kmTap(e,id){
+ if(KM.done[id]){delete KM.done[id];beep(200,.06);kmSave();kmRender();return}
+ const now=new Date();
+ KM.done[id]=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ beep(660,.08);setTimeout(()=>beep(880,.12),80);
+ burst(e.clientX||innerWidth/2,e.clientY||innerHeight/2,'#7fff3a',10);
+ if(navigator.vibrate)try{navigator.vibrate(30)}catch(err){}
+ if(!KM.xp[id]){KM.xp[id]=1;const old=Math.floor(S.xp/LV_XP);S.xp+=2;let m='✔ +2XP';if(Math.floor(S.xp/LV_XP)>old)m+='\n⬆️ レベルアップ！';toast(m,1200);$('toast').style.whiteSpace='pre-line';save()}
+ if(kmAll().every(([s,x])=>KM.done[s+':'+x])){const it=drop();gain(it);S.xp+=20;save();toast('🎉 公文の宿題 ぜんぶクリア！\n'+it[1]+' '+it[2]+' ボーナス +20XP',2600);$('toast').style.whiteSpace='pre-line';[660,880,1100].forEach((f,i)=>setTimeout(()=>beep(f,.2,'triangle'),i*140))}
+ kmSave();kmRender();render();
+}
+$('kmTabK').onclick=()=>{KM.tab='kokugo';kmSave();kmRender()};
+$('kmTabS').onclick=()=>{KM.tab='sansu';kmSave();kmRender()};
+$('kmSettingsBtn').onclick=()=>{$('kmDeadline').value=KM.deadline;$('kmDialog').hidden=false};
+$('kmCancel').onclick=()=>{$('kmDialog').hidden=true};
+$('kmDialog').onclick=e=>{if(e.target===$('kmDialog'))$('kmDialog').hidden=true};
+$('kmSave').onclick=()=>{const v=$('kmDeadline').value;if(v)KM.deadline=v;kmSave();$('kmDialog').hidden=true;kmRender();toast('この端末に保存したよ！',1400)};
+$('kmReset').onclick=()=>{if(confirm('公文のチェックを全部リセットしますか？')){KM.done={};KM.xp={};kmSave();$('kmDialog').hidden=true;kmRender();toast('リセットしたよ',1400)}};
+kmRender();
+</script>
+</body></html>
