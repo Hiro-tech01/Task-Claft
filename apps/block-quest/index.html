@@ -315,12 +315,10 @@ render();
 </script>
 <script>
 const KM_SETS={kokugo:[],sansu:[]};
-for(let i=1;i<=10;i++)KM_SETS.kokugo.push('BI '+i);
-for(let i=81;i<=110;i++)KM_SETS.kokugo.push('BI '+i);
-for(let i=59;i<=65;i++)KM_SETS.sansu.push('A '+i);
-for(let i=91;i<=120;i++)KM_SETS.sansu.push('A '+i);
-let KM={done:{},xp:{},deadline:'2026-11-26',tab:'kokugo'};
-try{const d=JSON.parse(localStorage.getItem('bq_kumon'));if(d&&typeof d==='object')KM={done:d.done||{},xp:d.xp||{},deadline:d.deadline||'2026-11-26',tab:d.tab==='sansu'?'sansu':'kokugo'}}catch(e){}
+for(let i=111;i<=125;i++)KM_SETS.kokugo.push('BI '+i);
+for(let i=126;i<=140;i++)KM_SETS.sansu.push('A '+i);
+let KM={done:{},xp:{},deadline:'2026-11-30',tab:'kokugo'};
+try{const d=JSON.parse(localStorage.getItem('bq_kumon'));if(d&&typeof d==='object')KM={done:d.done||{},xp:d.xp||{},deadline:(d.deadline&&d.deadline!=='2026-11-26')?d.deadline:'2026-11-30',tab:d.tab==='sansu'?'sansu':'kokugo'}}catch(e){}
 const kmSave=()=>{try{localStorage.setItem('bq_kumon',JSON.stringify(KM))}catch(e){}};
 function kmAll(){return [...KM_SETS.kokugo.map(x=>['kokugo',x]),...KM_SETS.sansu.map(x=>['sansu',x])]}
 function kmRender(){
