@@ -100,6 +100,18 @@ button{font:inherit;cursor:pointer}
 @keyframes kpulse{to{transform:scale(1.05)}}
 .km-info{font-size:14px;color:#cfe;margin:6px 0;line-height:1.6}
 .km-info b{color:#ffd93a}
+.ct-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:270px;margin:8px auto}
+.ct-cell{aspect-ratio:1;background:#8b8b8b;border:3px solid #000;box-shadow:inset 2px 2px #c9c9c9,inset -2px -2px #4a4a4a;display:flex;align-items:center;justify-content:center;font-size:34px;cursor:pointer;color:#5a5a5a}
+.ct-cell.full{background:#a8a8a8;color:#fff}
+.ct-pal{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.ct-chip{background:#2c2c2c;border:3px solid #000;color:#fff;font-size:20px;padding:6px 8px;cursor:pointer}
+.ct-chip:disabled{opacity:.35;cursor:default}
+.ct-chip b{font-size:15px;margin-left:2px}
+.ct-result{text-align:center;margin:10px 0;font-size:16px;min-height:24px}
+.ct-make{background:#57a639;border:3px solid #000;color:#fff;font-size:18px;padding:10px 22px;cursor:pointer;margin-top:6px}
+.ct-clear{background:#555;border:3px solid #000;color:#fff;font-size:14px;padding:6px 12px;cursor:pointer}
+.ct-clear:disabled{opacity:.35}
+.ct-hint{text-align:center;font-size:14px;color:#ffe9a8;min-height:20px;margin:6px 0}
 </style></head><body>
 <div class="wrap">
 <h1>⛏️ タスククラフト</h1>
@@ -172,6 +184,7 @@ const XP_PER=10,LV_XP=50;
 let S={tasks:[],inv:{},xp:0,n:0,seq:1};
 try{const d=JSON.parse(localStorage.getItem('bq'));if(d)S=d}catch(e){}
 S.wp=S.wp||[];S.ar=S.ar||[];S.bk=S.bk||0;
+if(!Array.isArray(S.grid)||S.grid.length!==9)S.grid=Array(9).fill(null);
 const hits={};
 const $=id=>document.getElementById(id);
 function updateClock(){
@@ -272,26 +285,39 @@ const WPS=[{id:'w0',n:'つちのけん',e:'🪵',a:1,c:{dirt:5}},{id:'w1',n:'い
 const ARMS=[{id:'a0',n:'つちのよろい',e:'🧥',g:1,c:{dirt:8}},{id:'a1',n:'いしのよろい',e:'🥋',g:2,c:{stone:6}},{id:'a2',n:'てつのよろい',e:'🛡️',g:3,c:{iron:5,stone:2}},{id:'a3',n:'きんのよろい',e:'✨',g:4,c:{gold:4,iron:2}},{id:'a4',n:'ダイヤのよろい',e:'💠',g:5,c:{dia:3,gold:2}}];
 const BOSS=[['🧟','ゾンビ'],['💀','スケルトン'],['🕷️','クモ'],['🟩','クリーパー'],['🕴️','エンダーマン'],['☠️','ウィザー'],['🐉','エンダードラゴン'],['🟢','スライム'],['🔥','ブレイズ'],['👻','ガスト'],['🧙','ウィッチ'],['🏹','ピリジャー'],['🐡','ガーディアン'],['🐷','ピグリン'],['🌋','マグマキューブ'],['🟪','シュルカー'],['👹','ウォーデン']];
 let G=null;
-function renderCraft(){const e=$('craft');e.innerHTML='<div class="lv"><span>🔨 ぶきこうぼう</span></div>';
- WPS.forEach(w=>{const own=S.wp.includes(w.id),can=Object.keys(w.c).every(k=>(S.inv[k]||0)>=w.c[k]);
-  const r=document.createElement('div');r.className='rc'+(S.eq===w.id?' eq':'');
-  const cost=Object.keys(w.c).map(k=>ITEMS.find(i=>i[0]===k)[1]+'×'+w.c[k]).join(' ');
-  r.innerHTML='<div>'+w.e+' '+w.n+'<small>こうげき '+w.a+'<br>'+cost+'</small></div>';
-  const b=document.createElement('button');
-  if(own){b.textContent=S.eq===w.id?'そうびちゅう':'そうびする';b.onclick=()=>{S.eq=w.id;beep(500,.06);save();render()}}
-  else{b.textContent=can?'つくる！':'ざいりょうが たりない';b.disabled=!can;b.onclick=()=>{Object.keys(w.c).forEach(k=>S.inv[k]-=w.c[k]);S.wp.push(w.id);S.eq=w.id;[500,700,900].forEach((f,i)=>setTimeout(()=>beep(f,.12,'triangle'),i*90));burst(innerWidth/2,innerHeight/2,'#ffd93a',20);toast(w.e+' '+w.n+' が できた！');save();render()}}
-  r.appendChild(b);e.appendChild(r)});
- const heading=document.createElement('div');heading.className='lv';heading.style.marginTop='14px';heading.innerHTML='<span>🛡️ ぼうぐこうぼう</span>';e.appendChild(heading);
- const current=ARMS.find(a=>a.id===S.ap);
- const info=document.createElement('div');info.style.cssText='font-size:13px;color:#cfe;margin:0 0 6px';info.textContent='よろいを そうびすると、ボスのこうげきを うけにくくなるよ！'+(current?' そうび中：'+current.n:' そうび中：なし');e.appendChild(info);
- ARMS.forEach(a=>{const own=S.ar.includes(a.id),can=Object.keys(a.c).every(k=>(S.inv[k]||0)>=a.c[k]);
-  const r=document.createElement('div');r.className='rc'+(S.ap===a.id?' eq':'');
-  const cost=Object.keys(a.c).map(k=>ITEMS.find(i=>i[0]===k)[1]+'×'+a.c[k]).join(' ');
-  r.innerHTML='<div>'+a.e+' '+a.n+'<small>まもり +'+a.g+'<br>'+cost+'</small></div>';
-  const b=document.createElement('button');
-  if(own){b.textContent=S.ap===a.id?'そうびちゅう':'そうびする';b.onclick=()=>{S.ap=a.id;beep(500,.06);save();render()}}
-  else{b.textContent=can?'つくる！':'ざいりょうが たりない';b.disabled=!can;b.onclick=()=>{Object.keys(a.c).forEach(k=>S.inv[k]-=a.c[k]);S.ar.push(a.id);S.ap=a.id;[500,700,900].forEach((f,i)=>setTimeout(()=>beep(f,.12,'triangle'),i*90));burst(innerWidth/2,innerHeight/2,'#4df0e6',20);toast(a.e+' '+a.n+' が できた！');save();render()}}
-  r.appendChild(b);e.appendChild(r)})}
+function gridCounts(){const c={};S.grid.forEach(id=>{if(id)c[id]=(c[id]||0)+1});return c}
+function sameCost(c,cost){const ks=Object.keys(cost);return ks.length===Object.keys(c).length&&ks.every(k=>c[k]===cost[k])}
+function subCost(c,cost){return Object.keys(c).every(k=>(cost[k]||0)>=c[k])}
+const RECIPES=[...WPS.map(w=>({...w,kind:'w',stat:'こうげき '+w.a})),...ARMS.map(a=>({...a,kind:'a',stat:'まもり +'+a.g}))];
+function renderCraft(){const e=$('craft');e.innerHTML='<div class="lv"><span>\u{1F528} さぎょうだい</span></div>';
+ const hint=document.createElement('div');hint.className='ct-hint';
+ const grid=document.createElement('div');grid.className='ct-grid';
+ S.grid.forEach((id,i)=>{const cell=document.createElement('div');cell.className='ct-cell'+(id?' full':'');cell.textContent=id?ITEMS.find(x=>x[0]===id)[1]:'・';cell.onclick=()=>{if(!S.grid[i])return;gain(ITEMS.find(x=>x[0]===S.grid[i]));S.grid[i]=null;beep(300,.05);save();render()};grid.appendChild(cell)});
+ const pal=document.createElement('div');pal.className='ct-pal';
+ ITEMS.forEach(it=>{const b=document.createElement('button');b.className='ct-chip';b.innerHTML=it[1]+'<b>×'+(S.inv[it[0]]||0)+'</b>';b.disabled=!(S.inv[it[0]]>0)||!S.grid.includes(null);b.onclick=()=>{const ix=S.grid.indexOf(null);if(ix<0)return;S.inv[it[0]]--;S.grid[ix]=it[0];beep(440,.05);save();render()};pal.appendChild(b)});
+ const result=document.createElement('div');result.className='ct-result';
+ const c=gridCounts(),placed=Object.values(c).reduce((a,b)=>a+b,0);
+ const match=RECIPES.find(r=>sameCost(c,r.c));
+ const clear=document.createElement('button');clear.className='ct-clear';clear.textContent='ぜんぶ もどす';clear.disabled=!placed;clear.onclick=()=>{S.grid.forEach((id,i)=>{if(id){gain(ITEMS.find(x=>x[0]===id));S.grid[i]=null}});beep(300,.05);save();render()};
+ if(match){const own=match.kind==='w'?S.wp.includes(match.id):S.ar.includes(match.id);
+  if(own){result.innerHTML='できたもの：'+match.e+' '+match.n+'<br>もう もってるよ！'}
+  else{result.innerHTML='できたもの：'+match.e+' <b>'+match.n+'</b>（'+match.stat+'）<br>';const mb=document.createElement('button');mb.className='ct-make';mb.textContent='\u{1F528} つくる！';mb.onclick=()=>{S.grid=Array(9).fill(null);if(match.kind==='w'){S.wp.push(match.id);S.eq=match.id}else{S.ar.push(match.id);S.ap=match.id}[500,700,900].forEach((f,i)=>setTimeout(()=>beep(f,.12,'triangle'),i*90));burst(innerWidth/2,innerHeight/2,'#ffd93a',24);toast(match.e+' '+match.n+' が できた！');save();render()};result.appendChild(mb)}
+ }else if(!placed){hint.textContent='アイテムを タップして さぎょうだいに ならべよう！'}
+ else{const cand=RECIPES.filter(r=>!(r.kind==='w'?S.wp.includes(r.id):S.ar.includes(r.id))&&subCost(c,r.c)).sort((a,b)=>Object.values(a.c).reduce((x,y)=>x+y,0)-Object.values(b.c).reduce((x,y)=>x+y,0))[0];
+  if(cand){const miss=Object.keys(cand.c).filter(k=>(c[k]||0)<cand.c[k]).map(k=>ITEMS.find(i=>i[0]===k)[1]+'×'+(cand.c[k]-(c[k]||0))).join(' ');hint.textContent='あと '+miss+' で '+cand.e+' '+cand.n+' が つくれる！'}
+  else hint.textContent='レシピと ちがうみたい。セルを タップすると もどせるよ'}
+ e.append(hint,grid,pal,result);
+ const crow=document.createElement('div');crow.style.textAlign='center';crow.appendChild(clear);e.appendChild(crow);
+ const heading=document.createElement('div');heading.className='lv';heading.style.marginTop='14px';heading.innerHTML='<span>\u{1F4D6} レシピと そうび</span>';e.appendChild(heading);
+ const armor=ARMS.find(a=>a.id===S.ap);
+ const info=document.createElement('div');info.style.cssText='font-size:13px;color:#cfe;margin:0 0 6px';info.textContent='よろいを そうびすると、ボスのこうげきを うけにくくなるよ！'+(armor?' そうび中：'+armor.n:' そうび中：なし');e.appendChild(info);
+ RECIPES.forEach(r=>{const own=r.kind==='w'?S.wp.includes(r.id):S.ar.includes(r.id),eqd=r.kind==='w'?S.eq===r.id:S.ap===r.id;
+  const row=document.createElement('div');row.className='rc'+(eqd?' eq':'');
+  const cost=Object.keys(r.c).map(k=>ITEMS.find(i=>i[0]===k)[1]+'×'+r.c[k]).join(' ');
+  row.innerHTML='<div>'+r.e+' '+r.n+'<small>'+r.stat+'<br>'+cost+'</small></div>';
+  if(own){const b=document.createElement('button');b.textContent=eqd?'そうびちゅう':'そうびする';b.onclick=()=>{if(r.kind==='w')S.eq=r.id;else S.ap=r.id;beep(500,.06);save();render()};row.appendChild(b)}
+  else{const s=document.createElement('span');s.style.cssText='font-size:12px;color:#ffe9a8';s.textContent='さぎょうだいで つくろう';row.appendChild(s)}
+  e.appendChild(row)})}
 function renderBoss(){const e=$('boss');e.innerHTML='';if(!S.br)return;const B=BOSS[S.bk%BOSS.length],b=document.createElement('button');b.className='bossbtn';b.textContent=B[0]+' ボスバトルへ！ '+B[1]+'が あらわれた！';b.onclick=startBattle;e.appendChild(b)}
 function startBattle(){const B=BOSS[S.bk%BOSS.length],w=WPS.find(x=>x.id===S.eq),armor=ARMS.find(x=>x.id===S.ap),m=20+8*S.bk;
  G={hp:m,max:m,h:5,t:0,B,a:w?w.a:1,guard:armor?armor.g:0};
