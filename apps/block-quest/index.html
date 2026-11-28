@@ -317,8 +317,8 @@ render();
 const KM_SETS={kokugo:[],sansu:[]};
 for(let i=111;i<=125;i++)KM_SETS.kokugo.push('BI '+i);
 for(let i=126;i<=140;i++)KM_SETS.sansu.push('A '+i);
-let KM={done:{},xp:{},deadline:'2026-11-29',tab:'kokugo'};
-try{const d=JSON.parse(localStorage.getItem('bq_kumon'));if(d&&typeof d==='object')KM={done:d.done||{},xp:d.xp||{},deadline:(d.deadline&&d.deadline!=='2026-11-26'&&d.deadline!=='2026-11-30')?d.deadline:'2026-11-29',tab:d.tab==='sansu'?'sansu':'kokugo'}}catch(e){}
+let KM={done:{},xp:{},deadline:'2026-11-29',tab:'kokugo',bossDate:''};
+try{const d=JSON.parse(localStorage.getItem('bq_kumon'));if(d&&typeof d==='object')KM={done:d.done||{},xp:d.xp||{},deadline:(d.deadline&&d.deadline!=='2026-11-26'&&d.deadline!=='2026-11-30')?d.deadline:'2026-11-29',tab:d.tab==='sansu'?'sansu':'kokugo',bossDate:d.bossDate||''}}catch(e){}
 const kmSave=()=>{try{localStorage.setItem('bq_kumon',JSON.stringify(KM))}catch(e){}};
 function kmAll(){return [...KM_SETS.kokugo.map(x=>['kokugo',x]),...KM_SETS.sansu.map(x=>['sansu',x])]}
 function kmRender(){
@@ -360,6 +360,11 @@ function kmTap(e,id){
  if(navigator.vibrate)try{navigator.vibrate(30)}catch(err){}
  if(!KM.xp[id]){KM.xp[id]=1;const old=Math.floor(S.xp/LV_XP);S.xp+=2;let m='✔ +2XP';if(Math.floor(S.xp/LV_XP)>old)m+='\n⬆️ レベルアップ！';toast(m,1200);$('toast').style.whiteSpace='pre-line';save()}
  if(kmAll().every(([s,x])=>KM.done[s+':'+x])){const it=drop();gain(it);S.xp+=20;save();toast('🎉 公文の宿題 ぜんぶクリア！\n'+it[1]+' '+it[2]+' ボーナス +20XP',2600);$('toast').style.whiteSpace='pre-line';[660,880,1100].forEach((f,i)=>setTimeout(()=>beep(f,.2,'triangle'),i*140))}
+ const td=KM.done[id];let dt=0;kmAll().forEach(([s,x])=>{if(KM.done[s+':'+x]===td)dt++});
+ const t0=new Date();t0.setHours(0,0,0,0);const dlx=new Date(KM.deadline+'T00:00:00');const dys=Math.round((dlx-t0)/86400000)+1;
+ const rem=kmAll().filter(([s,x])=>!KM.done[s+':'+x]).length;
+ const goal=dys>0?Math.ceil((rem+dt)/dys):rem+dt;
+ if(goal>0&&dt>=goal&&KM.bossDate!==td){KM.bossDate=td;kmSave();toast('🎉 きょうの ノルマ たっせい！\n⚔️ ボスバトル はっせい！',2200);$('toast').style.whiteSpace='pre-line';[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.18,'triangle'),i*130));setTimeout(()=>{if(!G)startBattle()},1100)}
  kmSave();kmRender();render();
 }
 $('kmTabK').onclick=()=>{KM.tab='kokugo';kmSave();kmRender()};
@@ -368,7 +373,7 @@ $('kmSettingsBtn').onclick=()=>{$('kmDeadline').value=KM.deadline;$('kmDialog').
 $('kmCancel').onclick=()=>{$('kmDialog').hidden=true};
 $('kmDialog').onclick=e=>{if(e.target===$('kmDialog'))$('kmDialog').hidden=true};
 $('kmSave').onclick=()=>{const v=$('kmDeadline').value;if(v)KM.deadline=v;kmSave();$('kmDialog').hidden=true;kmRender();toast('この端末に保存したよ！',1400)};
-$('kmReset').onclick=()=>{if(confirm('公文のチェックを全部リセットしますか？')){KM.done={};KM.xp={};kmSave();$('kmDialog').hidden=true;kmRender();toast('リセットしたよ',1400)}};
+$('kmReset').onclick=()=>{if(confirm('公文のチェックを全部リセットしますか？')){KM.done={};KM.xp={};KM.bossDate='';kmSave();$('kmDialog').hidden=true;kmRender();toast('リセットしたよ',1400)}};
 kmRender();
 </script>
 </body></html>
