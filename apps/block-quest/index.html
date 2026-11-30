@@ -366,12 +366,12 @@ function lose(){$('batk').style.display='none';beep(100,.4,'sawtooth');
 render();
 </script>
 <script>
-const KM_DEFAULT_SETS={kokugo:{level:'BI',from:111,to:125},sansu:{level:'A',from:126,to:140}};
-const KM_LEVELS={kokugo:['7A','6A','5A','4A','3A','2A','AI','AII','BI','BII','CI','CII','DI','DII','EI','EII'],sansu:['6A','5A','4A','3A','2A','A','B','C','D','E','F','G','H','I','J']};
-function kmBuildSets(def){const out={kokugo:[],sansu:[]};['kokugo','sansu'].forEach(s=>{const d=def&&def[s];if(d&&typeof d.level==='string'&&d.level&&Number.isInteger(d.from)&&Number.isInteger(d.to)&&d.from>=1&&d.to>=d.from&&d.to-d.from<200){for(let i=d.from;i<=d.to;i++)out[s].push(d.level+' '+i)}});return out}
+const KM_DEFAULT_SETS={kokugo:{from:111,to:125},sansu:{from:126,to:140}};
+function kmBuildSets(def){const out={kokugo:[],sansu:[]};['kokugo','sansu'].forEach(s=>{const d=def&&def[s];if(d&&Number.isInteger(d.from)&&Number.isInteger(d.to)&&d.from>=1&&d.to>=d.from&&d.to-d.from<200){for(let i=d.from;i<=d.to;i++)out[s].push(String(i))}});return out}
+function kmStripKeys(o){const out={};Object.keys(o||{}).forEach(k=>{const m=k.match(/^(kokugo|sansu):(?:.* )?(\d+)$/);out[m?m[1]+':'+m[2]:k]=o[k]});return out}
 let KM_SETS=kmBuildSets(KM_DEFAULT_SETS);
 let KM={done:{},xp:{},deadline:'2026-11-29',tab:'kokugo',bossDate:'',sets:null};
-try{const d=JSON.parse(localStorage.getItem('bq_kumon'));if(d&&typeof d==='object'){KM={done:d.done||{},xp:d.xp||{},deadline:(d.deadline&&d.deadline!=='2026-11-26'&&d.deadline!=='2026-11-30')?d.deadline:'2026-11-29',tab:d.tab==='sansu'?'sansu':'kokugo',bossDate:d.bossDate||'',sets:(d.sets&&typeof d.sets==='object')?d.sets:null};if(KM.sets)KM_SETS=kmBuildSets(KM.sets)}}catch(e){}
+try{const d=JSON.parse(localStorage.getItem('bq_kumon'));if(d&&typeof d==='object'){KM={done:d.done||{},xp:d.xp||{},deadline:(d.deadline&&d.deadline!=='2026-11-26'&&d.deadline!=='2026-11-30')?d.deadline:'2026-11-29',tab:d.tab==='sansu'?'sansu':'kokugo',bossDate:d.bossDate||'',sets:(d.sets&&typeof d.sets==='object')?d.sets:null};KM.done=kmStripKeys(KM.done);KM.xp=kmStripKeys(KM.xp);if(KM.sets)KM_SETS=kmBuildSets(KM.sets)}}catch(e){}
 const kmSave=()=>{try{localStorage.setItem('bq_kumon',JSON.stringify(KM))}catch(e){}};
 function kmAll(){return [...KM_SETS.kokugo.map(x=>['kokugo',x]),...KM_SETS.sansu.map(x=>['sansu',x])]}
 function kmRender(){
@@ -434,9 +434,9 @@ const kwIso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+St
 const kwFmt=ds=>new Intl.DateTimeFormat('ja-JP',{month:'numeric',day:'numeric',weekday:'short'}).format(new Date(ds+'T00:00:00'));
 function kwNextSunday(){const t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()+(7-t.getDay())%7);return kwIso(t)}
 function kwShift(ds,n){const d=new Date(ds+'T00:00:00');d.setDate(d.getDate()+n);return kwIso(d)}
-function kwDraftLine(){return ['kokugo','sansu'].filter(s=>KW.draft[s]).map(s=>kwName(s)+' '+KW.draft[s].level+' '+KW.draft[s].from+'〜'+KW.draft[s].to+'（'+(KW.draft[s].to-KW.draft[s].from+1)+'まい）').join(' ・ ')}
+function kwDraftLine(){return ['kokugo','sansu'].filter(s=>KW.draft[s]).map(s=>kwName(s)+' '+KW.draft[s].from+'〜'+KW.draft[s].to+'（'+(KW.draft[s].to-KW.draft[s].from+1)+'まい）').join(' ・ ')}
 function kwOpen(){KW.step='subject';KW.draft={kokugo:KM.sets&&KM.sets.kokugo?{...KM.sets.kokugo}:null,sansu:KM.sets&&KM.sets.sansu?{...KM.sets.sansu}:null};KW.deadline=kwNextSunday();$('kmNewDialog').hidden=false;kwRender()}
-function kwPickSubject(s){KW.subject=s;KW.level=KW.draft[s]?KW.draft[s].level:'';KW.step='level';beep(660,.06);kwRender()}
+function kwPickSubject(s){KW.subject=s;const d=KW.draft[s];KW.from=d?String(d.from):'';KW.to=d?String(d.to):'';KW.field='from';KW.step='num';beep(660,.06);kwRender()}
 function kwRender(){
  const B=$('kwBody');$('kwErr').textContent='';
  if(KW.step==='subject'){
@@ -445,22 +445,18 @@ function kwRender(){
   $('kwSubK').onclick=()=>kwPickSubject('kokugo');
   $('kwSubS').onclick=()=>kwPickSubject('sansu');
   const td=$('kwToDeadline');if(td)td.onclick=()=>{KW.step='deadline';kwRender()};
- }else if(KW.step==='level'){
-  B.innerHTML='<p class="kw-step">'+kwName(KW.subject)+'の レベルは？（プリントの 左上に かいてあるよ）</p><div class="kw-chips">'+KM_LEVELS[KW.subject].map(l=>'<button type="button" data-lv="'+l+'"'+(KW.level===l?' class="on"':'')+'>'+l+'</button>').join('')+'</div><button class="kw-big" id="kwBack" type="button">もどる</button>';
-  B.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{KW.level=b.dataset.lv;beep(660,.06);const d=KW.draft[KW.subject];KW.from=d&&d.level===KW.level?String(d.from):'';KW.to=d&&d.level===KW.level?String(d.to):'';KW.field='from';KW.step='num';kwRender()});
-  $('kwBack').onclick=()=>{KW.step='subject';kwRender()};
  }else if(KW.step==='num'){
-  B.innerHTML='<p class="kw-step">'+kwName(KW.subject)+' '+KW.level+' の ばんごうを いれてね</p><div class="kw-num"><button type="button" id="kwF1" class="'+(KW.field==='from'?'on':'')+'">はじめ<b>'+(KW.from||'＿')+'</b></button><button type="button" id="kwF2" class="'+(KW.field==='to'?'on':'')+'">おわり<b>'+(KW.to||'＿')+'</b></button></div><div class="kw-pad">'+[1,2,3,4,5,6,7,8,9,'けす',0,'⌫'].map(k=>'<button type="button" data-k="'+k+'">'+k+'</button>').join('')+'</div><button class="kw-big go" id="kwNumOk" type="button">つぎへ</button><button class="kw-big" id="kwBack" type="button">もどる</button>';
+  B.innerHTML='<p class="kw-step">'+kwName(KW.subject)+' の ばんごうを いれてね</p><div class="kw-num"><button type="button" id="kwF1" class="'+(KW.field==='from'?'on':'')+'">はじめ<b>'+(KW.from||'＿')+'</b></button><button type="button" id="kwF2" class="'+(KW.field==='to'?'on':'')+'">おわり<b>'+(KW.to||'＿')+'</b></button></div><div class="kw-pad">'+[1,2,3,4,5,6,7,8,9,'けす',0,'⌫'].map(k=>'<button type="button" data-k="'+k+'">'+k+'</button>').join('')+'</div><button class="kw-big go" id="kwNumOk" type="button">つぎへ</button><button class="kw-big" id="kwBack" type="button">もどる</button>';
   $('kwF1').onclick=()=>{KW.field='from';kwRender()};
   $('kwF2').onclick=()=>{KW.field='to';kwRender()};
   B.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;let v=KW[KW.field];if(k==='けす')v='';else if(k==='⌫')v=v.slice(0,-1);else if(v.length<3)v+=k;KW[KW.field]=v;beep(520,.05);kwRender()});
-  $('kwBack').onclick=()=>{KW.step='level';kwRender()};
+  $('kwBack').onclick=()=>{KW.step='subject';kwRender()};
   $('kwNumOk').onclick=()=>{
    const f=parseInt(KW.from,10),t=parseInt(KW.to,10);
    if(!f||!t){$('kwErr').textContent='はじめと おわりの ばんごうを いれてね';return}
    if(t<f){$('kwErr').textContent='おわりの ばんごうが はじめより 小さいよ';return}
    if(t-f+1>100){$('kwErr').textContent='まいすうが 多すぎるみたい。おうちの人に きいてね';return}
-   KW.draft[KW.subject]={level:KW.level,from:f,to:t};beep(880,.08);
+   KW.draft[KW.subject]={from:f,to:t};beep(880,.08);
    const other=KW.subject==='kokugo'?'sansu':'kokugo';
    KW.step=KW.draft[other]?'deadline':'ask';
    kwRender();
