@@ -99,6 +99,9 @@ button{font:inherit;cursor:pointer}
 .km-cell.next{outline:3px solid #ffd93a;animation:kpulse 1s infinite alternate}
 @keyframes kpulse{to{transform:scale(1.05)}}
 .km-info{font-size:14px;color:#cfe;margin:6px 0;line-height:1.6}
+.km-plan{font-size:13px;color:#fff;background:rgba(0,0,0,.35);border:2px solid #000;padding:8px;margin:6px 0;line-height:1.7}
+.km-plan .today{color:#ffd93a;font-weight:bold}
+.km-plan .pdone{color:#8df05a}
 .km-info b{color:#ffd93a}
 .km-new-btn{width:100%;margin-top:8px;padding:14px;background:#5dba2f;color:#fff;border:3px solid #000;box-shadow:inset 2px 2px #8df05a,inset -2px -2px #2f7a10;font-size:17px}
 .kw-big{display:block;width:100%;padding:16px;margin:8px 0;font-size:20px;background:#555;color:#fff;border:3px solid #000;cursor:pointer}
@@ -145,6 +148,7 @@ button{font:inherit;cursor:pointer}
  <div class="lv"><span>📚 公文の宿題</span><span id="kmCount"></span></div>
  <div class="bar"><i id="kmBar"></i></div>
  <div class="km-info" id="kmInfo"></div>
+ <div class="km-plan" id="kmPlan"></div>
  <div class="km-tabs"><button id="kmTabK" type="button">こくご</button><button id="kmTabS" type="button">さんすう</button></div>
  <div class="km-grid" id="kmGrid"></div>
  <button class="km-new-btn" id="kmNewBtn" type="button">＋ あたらしい しゅくだいを いれる</button>
@@ -366,18 +370,24 @@ function lose(){$('batk').style.display='none';beep(100,.4,'sawtooth');
 render();
 </script>
 <script>
-const KM_SEED_ID='kumon-20270104-v1';
+const KM_SEED_ID='kumon-20270104-v2-plan';
 const KM_SEED_SETS={kokugo:[{from:1,to:50},{from:196,to:200}],sansu:[{from:1,to:5},{from:1,to:10},{from:1,to:10},{from:186,to:190},{from:191,to:200},{from:191,to:200}]};
-const KM_SEED_DEADLINE='2027-01-03';
+const KM_SEED_DEADLINE='2027-01-02';
+const KM_PLAN_DATES=['2026-12-27','2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02'];
+const KM_PLAN_CHUNKS={kokugo:[8,8,8,8,8,8,7],sansu:[7,7,7,7,7,7,8]};
 const KM_DEFAULT_SETS=KM_SEED_SETS;
 function kmBuildSets(def){const out={kokugo:[],sansu:[]};['kokugo','sansu'].forEach(s=>{const d=def&&def[s];const ranges=Array.isArray(d)?d:(d?[d]:[]);const seen={};ranges.forEach(r=>{if(r&&Number.isInteger(r.from)&&Number.isInteger(r.to)&&r.from>=1&&r.to>=r.from&&r.to-r.from<200){for(let i=r.from;i<=r.to;i++){seen[i]=(seen[i]||0)+1;out[s].push(seen[i]===1?String(i):i+'#'+seen[i])}}})});return out}
 function kmStripKeys(o){const out={};Object.keys(o||{}).forEach(k=>{const m=k.match(/^(kokugo|sansu):(?:.* )?(\d+(?:#\d+)?)$/);out[m?m[1]+':'+m[2]:k]=o[k]});return out}
 let KM_SETS=kmBuildSets(KM_DEFAULT_SETS);
 let KM={done:{},xp:{},deadline:KM_SEED_DEADLINE,tab:'kokugo',bossDate:'',sets:KM_SEED_SETS,seedId:KM_SEED_ID};
 try{const d=JSON.parse(localStorage.getItem('bq_kumon'));if(d&&typeof d==='object'){KM={done:d.done||{},xp:d.xp||{},deadline:d.deadline||KM_SEED_DEADLINE,tab:d.tab==='sansu'?'sansu':'kokugo',bossDate:d.bossDate||'',sets:(d.sets&&typeof d.sets==='object')?d.sets:null,seedId:d.seedId||''};KM.done=kmStripKeys(KM.done);KM.xp=kmStripKeys(KM.xp);if(KM.sets)KM_SETS=kmBuildSets(KM.sets)}}catch(e){}
-if(KM.seedId!==KM_SEED_ID){KM={done:{},xp:{},deadline:KM_SEED_DEADLINE,tab:'kokugo',bossDate:'',sets:KM_SEED_SETS,seedId:KM_SEED_ID};KM_SETS=kmBuildSets(KM.sets);try{localStorage.setItem('bq_kumon',JSON.stringify(KM))}catch(e){}}
+if(KM.seedId!==KM_SEED_ID){const keep=(KM.seedId==='kumon-20270104-v1');KM={done:keep?KM.done:{},xp:keep?KM.xp:{},deadline:KM_SEED_DEADLINE,tab:'kokugo',bossDate:keep?KM.bossDate:'',sets:KM_SEED_SETS,seedId:KM_SEED_ID,plan:true};KM_SETS=kmBuildSets(KM.sets);try{localStorage.setItem('bq_kumon',JSON.stringify(KM))}catch(e){}}
 const kmSave=()=>{try{localStorage.setItem('bq_kumon',JSON.stringify(KM))}catch(e){}};
 function kmAll(){return [...KM_SETS.kokugo.map(x=>['kokugo',x]),...KM_SETS.sansu.map(x=>['sansu',x])]}
+
+function kmPlanAssign(){const map={};if(!KM.plan)return map;['kokugo','sansu'].forEach(sub=>{let i=0;KM_PLAN_CHUNKS[sub].forEach((n,di)=>{for(let j=0;j<n&&i<KM_SETS[sub].length;j++,i++)map[sub+':'+KM_SETS[sub][i]]=di})});return map}
+function kmRangeText(ids){if(!ids.length)return'';const parts=[];let start=ids[0],prev=ids[0];const base=x=>parseInt(x,10),occ=x=>x.includes('#')?x.split('#')[1]:'1';const flush=()=>{const o=occ(start)>1?'（'+occ(start)+'かいめ）':'';parts.push((base(start)===base(prev)?base(start):base(start)+'〜'+base(prev))+o)};for(let i=1;i<ids.length;i++){const x=ids[i];if(occ(x)===occ(prev)&&base(x)===base(prev)+1){prev=x}else{flush();start=prev=x}}flush();return parts.join('・')}
+function kmPlanRender(){const el=$('kmPlan');if(!KM.plan){el.style.display='none';return}el.style.display='';const map=kmPlanAssign();const today=new Date();const tIso=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');let html='<b>📅 1にち15まい プラン</b>（1/3は よび日）<br>';KM_PLAN_DATES.forEach((d,di)=>{const k=KM_SETS.kokugo.filter(x=>map['kokugo:'+x]===di),sa=KM_SETS.sansu.filter(x=>map['sansu:'+x]===di);const dn=k.filter(x=>KM.done['kokugo:'+x]).length+sa.filter(x=>KM.done['sansu:'+x]).length;const md=parseInt(d.slice(5,7),10)+'/'+parseInt(d.slice(8,10),10);const cls=dn===15?'pdone':(d===tIso?'today':'');html+='<span class="'+cls+'">'+md+'：こくご '+kmRangeText(k)+'／さんすう '+kmRangeText(sa)+'（'+dn+'/15）</span><br>'});el.innerHTML=html}
 function kmRender(){
  const all=kmAll(),doneN=all.filter(([s,x])=>KM.done[s+':'+x]).length,total=all.length;
  $('kmCount').textContent=doneN+' / '+total+' まい';
@@ -393,6 +403,7 @@ function kmRender(){
  else if(days>0)info='📅 <b>'+fmt+'</b> の公文まで あと <b>'+days+'にち</b><br>のこり <b>'+remain+'まい</b> ・ きょうは <b>'+Math.ceil(remain/days)+'まい</b> やれば OK！';
  else info='📅 期限は '+fmt+' だったよ。おうちの人と 次の期限を きめよう。';
  $('kmInfo').innerHTML=info;
+ kmPlanRender();
  $('kmTabK').textContent='こくご（'+KM_SETS.kokugo.filter(x=>KM.done['kokugo:'+x]).length+'/'+KM_SETS.kokugo.length+'）';
  $('kmTabS').textContent='さんすう（'+KM_SETS.sansu.filter(x=>KM.done['sansu:'+x]).length+'/'+KM_SETS.sansu.length+'）';
  $('kmTabK').classList.toggle('on',KM.tab==='kokugo');
@@ -404,7 +415,7 @@ function kmRender(){
   const id=KM.tab+':'+x,cell=document.createElement('div');
   cell.className='km-cell'+(KM.done[id]?' done':'')+(x===nextItem?' next':'');
   cell.textContent=String(x).split('#')[0];
-  if(KM.done[id]){const sm=document.createElement('small');sm.textContent=KM.done[id].slice(5).replace('-','/');cell.appendChild(sm)}
+  {const sm=document.createElement('small');if(KM.done[id])sm.textContent=KM.done[id].slice(5).replace('-','/');else if(KM.plan){const di=kmPlanAssign()[id];if(di!==undefined)sm.textContent=parseInt(KM_PLAN_DATES[di].slice(5,7),10)+'/'+parseInt(KM_PLAN_DATES[di].slice(8,10),10)}if(sm.textContent)cell.appendChild(sm)}
   cell.onclick=e=>kmTap(e,id);
   g.appendChild(cell);
  });
@@ -496,7 +507,7 @@ function kwRender(){
 function kwApply(){
  KM.sets={kokugo:kwRanges('kokugo').length?kwRanges('kokugo'):null,sansu:kwRanges('sansu').length?kwRanges('sansu'):null};
  KM_SETS=kmBuildSets(KM.sets);
- KM.done={};KM.xp={};KM.bossDate='';KM.deadline=KW.deadline;KM.seedId=KM_SEED_ID;
+ KM.done={};KM.xp={};KM.bossDate='';KM.deadline=KW.deadline;KM.seedId=KM_SEED_ID;KM.plan=false;
  KM.tab=KM_SETS.kokugo.length?'kokugo':'sansu';
  kmSave();$('kmNewDialog').hidden=true;kmRender();
  toast('🎉 あたらしい しゅくだいを セットしたよ！',2200);
