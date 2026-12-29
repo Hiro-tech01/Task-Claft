@@ -370,18 +370,18 @@ function lose(){$('batk').style.display='none';beep(100,.4,'sawtooth');
 render();
 </script>
 <script>
-const KM_SEED_ID='kumon-20270104-v4-plan';
-const KM_SEED_SETS={kokugo:[{from:1,to:50},{from:136,to:140},{from:151,to:155},{from:196,to:200}],sansu:[{from:1,to:5},{from:1,to:10},{from:1,to:10},{from:186,to:190},{from:191,to:200},{from:191,to:200},{from:156,to:160},{from:157,to:160},{from:50,to:50},{from:55,to:55},{from:37,to:37},{from:38,to:38},{from:40,to:40}]};
+const KM_SEED_ID='kumon-20270104-v5-plan';
+const KM_SEED_SETS={kokugo:[{from:1,to:50},{from:136,to:140},{from:151,to:155},{from:196,to:200}],sansu:[{from:1,to:5},{from:1,to:10},{from:1,to:10},{from:186,to:190},{from:191,to:200},{from:191,to:200},{from:156,to:160},{from:157,to:160},{from:50,to:50},{from:55,to:55},{from:37,to:37},{from:38,to:38},{from:40,to:40},{from:146,to:147}]};
 const KM_SEED_DEADLINE='2027-01-03';
 const KM_PLAN_DATES=['2026-12-27','2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02','2027-01-03'];
-const KM_PLAN_CHUNKS={kokugo:[8,8,8,8,8,8,7,10],sansu:[7,7,9,9,9,9,9,5]};
+const KM_PLAN_CHUNKS={kokugo:[8,8,8,8,8,8,7,10],sansu:[7,7,9,9,9,9,10,6]};
 const KM_DEFAULT_SETS=KM_SEED_SETS;
 function kmBuildSets(def){const out={kokugo:[],sansu:[]};['kokugo','sansu'].forEach(s=>{const d=def&&def[s];const ranges=Array.isArray(d)?d:(d?[d]:[]);const seen={};ranges.forEach(r=>{if(r&&Number.isInteger(r.from)&&Number.isInteger(r.to)&&r.from>=1&&r.to>=r.from&&r.to-r.from<200){for(let i=r.from;i<=r.to;i++){seen[i]=(seen[i]||0)+1;out[s].push(seen[i]===1?String(i):i+'#'+seen[i])}}})});return out}
 function kmStripKeys(o){const out={};Object.keys(o||{}).forEach(k=>{const m=k.match(/^(kokugo|sansu):(?:.* )?(\d+(?:#\d+)?)$/);out[m?m[1]+':'+m[2]:k]=o[k]});return out}
 let KM_SETS=kmBuildSets(KM_DEFAULT_SETS);
 let KM={done:{},xp:{},deadline:KM_SEED_DEADLINE,tab:'kokugo',bossDate:'',sets:KM_SEED_SETS,seedId:KM_SEED_ID};
 try{const d=JSON.parse(localStorage.getItem('bq_kumon'));if(d&&typeof d==='object'){KM={done:d.done||{},xp:d.xp||{},deadline:d.deadline||KM_SEED_DEADLINE,tab:d.tab==='sansu'?'sansu':'kokugo',bossDate:d.bossDate||'',sets:(d.sets&&typeof d.sets==='object')?d.sets:null,seedId:d.seedId||''};KM.done=kmStripKeys(KM.done);KM.xp=kmStripKeys(KM.xp);if(KM.sets)KM_SETS=kmBuildSets(KM.sets)}}catch(e){}
-if(KM.seedId!==KM_SEED_ID){const keep=(KM.seedId==='kumon-20270104-v1'||KM.seedId==='kumon-20270104-v2-plan'||KM.seedId==='kumon-20270104-v3-plan');KM={done:keep?KM.done:{},xp:keep?KM.xp:{},deadline:KM_SEED_DEADLINE,tab:'kokugo',bossDate:keep?KM.bossDate:'',sets:KM_SEED_SETS,seedId:KM_SEED_ID,plan:true};KM_SETS=kmBuildSets(KM.sets);try{localStorage.setItem('bq_kumon',JSON.stringify(KM))}catch(e){}}
+if(KM.seedId!==KM_SEED_ID){const keep=(KM.seedId==='kumon-20270104-v1'||KM.seedId==='kumon-20270104-v2-plan'||KM.seedId==='kumon-20270104-v3-plan'||KM.seedId==='kumon-20270104-v4-plan');KM={done:keep?KM.done:{},xp:keep?KM.xp:{},deadline:KM_SEED_DEADLINE,tab:'kokugo',bossDate:keep?KM.bossDate:'',sets:KM_SEED_SETS,seedId:KM_SEED_ID,plan:true};KM_SETS=kmBuildSets(KM.sets);try{localStorage.setItem('bq_kumon',JSON.stringify(KM))}catch(e){}}
 const kmSave=()=>{try{localStorage.setItem('bq_kumon',JSON.stringify(KM))}catch(e){}};
 function kmAll(){return [...KM_SETS.kokugo.map(x=>['kokugo',x]),...KM_SETS.sansu.map(x=>['sansu',x])]}
 
